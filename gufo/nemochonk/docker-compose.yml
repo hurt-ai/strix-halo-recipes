@@ -37,14 +37,25 @@ services:
       --cache-disk /cache --cache-disk-bytes ${CACHE_BYTES:-161061273600} --cache-ram-bytes off
       --stall-timeout-ms 120000
       --max-request-bytes 67108864
-  # For Claude Code: keeps its mid-conversation notes in their place and turns a tool call the model wrote as text
-  # into a real one. Everything else passes unchanged.
+  # For Claude Code: keeps its mid-conversation notes in their place, turns a tool call the model wrote as text
+  # into a real one, and runs WebSearch when SEARCH_URL is set. Everything else passes unchanged.
   claude-proxy:
     build: ../../claude-code/proxy
-    image: strix-halo-recipes/claude-proxy:1
+    image: strix-halo-recipes/claude-proxy:2
     container_name: nemochonk-claude-proxy
     restart: unless-stopped
     depends_on: [gufo]
     ports:
       - "${BIND:-127.0.0.1}:8731:8731"
-    command: ["--upstream", "http://gufo:8733", "--port", "8731", "--mode", "off", "--place-system-turns", "--repair-calls"]
+    command: ["--upstream", "http://gufo:8733", "--port", "8731", "--mode", "off", "--place-system-turns", "--repair-calls",
+              "--search-url=${SEARCH_URL:-}"]
+  # The search engine behind WebSearch. Starts only with COMPOSE_PROFILES=search in .env; no port is open.
+  searxng:
+    profiles: [search]
+    image: searxng/searxng@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
+    container_name: nemochonk-searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: "${SEARXNG_SECRET:-not-reachable-from-outside}"
+    volumes:
+      - ../../claude-code/searxng.yml:/etc/searxng/settings.yml:ro
