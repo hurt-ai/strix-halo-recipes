@@ -21,7 +21,7 @@ The writing speed is for answers of 300 tokens and more, with one or two convers
 
 ## What the machine needs
 
-- **A machine that passes [host/check.sh](../../host/).** Set it up there first.
+- **A machine that passes [hardware/host/check.sh](../../../hardware/host/).** Set it up there first.
 - **128 GB.** The server takes about 79 GiB at the start and reads a 19 GiB table through the file cache. Keep no other large
   model beside it: stop the other recipe first.
 - **Disk:** 41 GB for the weights, ~8 GB for the image, up to 150 GiB for the conversation cache (`CACHE_GIB`). Keep both on
@@ -33,7 +33,7 @@ The writing speed is for answers of 300 tokens and more, with one or two convers
 
 ```bash
 cp .env.example .env
-../../host/check.sh          # put its last line, VIDEO_GID and RENDER_GID, into .env
+../../../hardware/host/check.sh          # put its last line, VIDEO_GID and RENDER_GID, into .env
 ```
 
 **2. Weights,** 41 GB. If it breaks off, run it again: it goes on from where it stopped.
@@ -69,7 +69,7 @@ nearly the whole conversation.
 
 | Client | How |
 |---|---|
-| Claude Code | `../../claude-code/claude-local.sh halogen-qwen4-35b-a3b`; Halogen needs no proxy |
+| Claude Code | `../../../claude-code/claude-local.sh halogen-qwen4-35b-a3b`; Halogen needs no proxy |
 | anything for the OpenAI API | `http://<machine>:8731/v1`, model `halogen-qwen4-35b-a3b`, any key |
 
 From another computer: set `BIND=0.0.0.0` in `.env` and run `docker compose up -d` again. The server has no password.

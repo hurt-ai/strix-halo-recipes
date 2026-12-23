@@ -15,7 +15,7 @@ an open engine (MIT) for the Strix Halo GPU, and answers the OpenAI (`/v1/chat/c
 
 ## What the machine needs
 
-- **A machine that passes [host/check.sh](../../host/).** Set it up there first.
+- **A machine that passes [hardware/host/check.sh](../../../hardware/host/).** Set it up there first.
 - **128 GB.** About 61 GiB is taken after loading, and two conversations add up to ~23 GiB as they grow. Keep no other
   large model beside it.
 - **Disk:** 60 GB for the weights, ~10 GB for the image, up to 150 GiB for the conversation cache (`CACHE_BYTES`). Keep
@@ -27,7 +27,7 @@ an open engine (MIT) for the Strix Halo GPU, and answers the OpenAI (`/v1/chat/c
 
 ```bash
 cp .env.example .env
-../../host/check.sh          # put its last line, VIDEO_GID and RENDER_GID, into .env
+../../../hardware/host/check.sh          # put its last line, VIDEO_GID and RENDER_GID, into .env
 mkdir -p cache
 id -u                         # not 1000? then: sudo chown 1000:1000 cache
 ```
@@ -73,7 +73,7 @@ is nearly the whole conversation.
 
 | Client | How |
 |---|---|
-| Claude Code | port 8731, through the proxy: [claude-code/](../../claude-code/) |
+| Claude Code | port 8731, through the proxy: [claude-code/](../../../claude-code/) |
 | anything for the OpenAI API | `http://<machine>:8733/v1`, model `nemochonk-nano-95b-a7b-preview`, any key |
 
 From another computer: set `BIND=0.0.0.0` in `.env` and run `docker compose up -d` again. The server has no password.

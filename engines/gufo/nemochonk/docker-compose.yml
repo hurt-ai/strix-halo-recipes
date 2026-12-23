@@ -40,7 +40,7 @@ services:
   # For Claude Code: keeps its mid-conversation notes in their place, turns a tool call the model wrote as text
   # into a real one, and runs WebSearch when SEARCH_URL is set. Everything else passes unchanged.
   claude-proxy:
-    build: ../../claude-code/proxy
+    build: ../../../claude-code/proxy
     image: strix-halo-recipes/claude-proxy:2
     container_name: nemochonk-claude-proxy
     restart: unless-stopped
@@ -58,4 +58,4 @@ services:
     environment:
       SEARXNG_SECRET: "${SEARXNG_SECRET:-not-reachable-from-outside}"
     volumes:
-      - ../../claude-code/searxng.yml:/etc/searxng/settings.yml:ro
+      - ../../../claude-code/searxng.yml:/etc/searxng/settings.yml:ro
