@@ -1,0 +1,50 @@
+# NemoChonk-Nano-95B-A7B-Preview (Unsloth UD-Q4_K_XL + MTP Q8_0 + vision) on gufo, AMD Strix Halo.
+#
+# Up:   docker compose up -d        (keep this file in its own folder: own project, own network)
+# Down: docker compose down
+# Live: curl -s localhost:8733/health   (the model)   curl -s localhost:8731/health   (through the proxy)
+#
+# GPU memory: ~61 GiB weights and buffers, plus up to ~23 GiB for two conversations as they grow.
+services:
+  gufo:
+    # gufo ae1cae70, pinned by digest.
+    image: ghcr.io/gufo-org/toolboxes/gufo-runtime@sha256:c4e23762b877bf070a9afc92c201cff06c94c2ea9cddaef371ce59a2f2f81d1c
+    container_name: gufo-nemochonk
+    restart: unless-stopped
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - "${VIDEO_GID:?set VIDEO_GID in .env (getent group video)}"
+      - "${RENDER_GID:?set RENDER_GID in .env (getent group render)}"
+    ulimits:
+      memlock: -1
+    ports:
+      - "${BIND:-127.0.0.1}:8733:8733"
+    volumes:
+      - ${MODELS_DIR:-./models}:/models:ro
+      # Must be writable by uid 1000, the user inside the container.
+      - ./cache:/cache
+    # --cache-ram-bytes off: conversations go straight to disk.
+    # --stall-timeout-ms: a hung generation ends the process, and docker starts it again.
+    command: >
+      gufo serve --host 0.0.0.0 --port 8733 llm
+      --model /models/UD-Q4_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+      --mmproj /models/mmproj-BF16.gguf
+      --speculative mtp --mtp-model /models/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+      --served-model-name nemochonk-nano-95b-a7b-preview
+      --sessions 2 --context 1048576
+      --cache-disk /cache --cache-disk-bytes ${CACHE_BYTES:-161061273600} --cache-ram-bytes off
+      --stall-timeout-ms 120000
+      --max-request-bytes 67108864
+  # For Claude Code: keeps its mid-conversation notes in their place and turns a tool call the model wrote as text
+  # into a real one. Everything else passes unchanged.
+  claude-proxy:
+    build: ../../claude-code/proxy
+    image: strix-halo-recipes/claude-proxy:1
+    container_name: nemochonk-claude-proxy
+    restart: unless-stopped
+    depends_on: [gufo]
+    ports:
+      - "${BIND:-127.0.0.1}:8731:8731"
+    command: ["--upstream", "http://gufo:8733", "--port", "8731", "--mode", "off", "--place-system-turns", "--repair-calls"]
