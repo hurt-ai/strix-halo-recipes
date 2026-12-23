@@ -2,7 +2,8 @@
 # Is this Strix Halo ready for a local model? Changes nothing. The exit code is the number of lines that are not ok.
 bad=0
 is() { if eval "$2" >/dev/null 2>&1; then echo "  ok  $1"; else echo "  NO  $1"; bad=$((bad + 1)); fi; }
-gpu=$(dirname "$(ls /sys/class/drm/card*/device/mem_info_gtt_total 2>/dev/null | head -1)")
+# 0x1586 is the GPU of Strix Halo; an external card has the same files.
+gpu=$(dirname "$(grep -lx 0x1586 /sys/class/drm/card*/device/device 2>/dev/null | head -1)")
 want=$(( ($(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 1048576 - 4) * 1073741824 ))
 
 echo "$(cat /sys/class/dmi/id/product_name), BIOS $(cat /sys/class/dmi/id/bios_version), Linux $(uname -r)"

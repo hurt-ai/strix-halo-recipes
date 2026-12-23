@@ -28,6 +28,7 @@ One large model at a time: each takes most of the 128 GB.
 | `gufo/` | models on [gufo](https://github.com/gufo-org/gufo), an open engine for Strix Halo | NemoChonk is ready |
 | `halogen/` | models on [Halogen](https://github.com/peonist-ai/halogen-flash-server), a free server for Strix Halo, not open source | Qwen4 is ready |
 | `claude-code/` | the proxy and the script that put Claude Code on a local model | ready |
+| `fclk/` | holds the bus clock when the NPU works beside a GPU model on gufo | under a day's test on our machine |
 | `fan/` | the fans by your own curve, and a page with the heat | ready for the AXB35-02 board, both BIOS branches |
 
 Every model folder holds the same things: the compose file, a download script with checksums, a check, and a README

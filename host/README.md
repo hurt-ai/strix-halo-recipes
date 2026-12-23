@@ -67,10 +67,10 @@ sudo reboot
 | groups `video`, `render` | your user | access to the GPU |
 
 Need the NPU? Run `sudo NPU=1 ./setup.sh`: it sets `iommu=pt` instead. The GPU and the NPU under
-heavy load together can hang the machine until you cut the power. On BIOS 1.10 we run small NPU models beside the GPU with
-Halogen, which holds the bus clock (FCLK) at 2000 MHz when it gets `/sys:/host/sys` as a volume. Without holding the clock,
-owners' reports differ: one machine on 1.10 ran for an hour, another, on 3.12, hung within two
-minutes.
+heavy load together can hang the machine until you cut the power. On BIOS 1.10 we run small NPU models beside the GPU
+with the bus clock (FCLK) held at 2000 MHz. Halogen holds it by itself while its GPU model runs, if it gets
+`/sys:/host/sys` as a volume; with gufo the [fclk](../fclk/) service does. Without it gufo crashed twice in one morning on
+ours. Holding the clock does not help every machine: owners report hangs both with it and without it.
 
 `gpu-firmware.sh` puts the GPU firmware of linux-firmware 20261019 into `/lib/firmware/updates`, next to the Ubuntu package.
 
