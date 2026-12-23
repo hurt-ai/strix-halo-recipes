@@ -87,6 +87,11 @@ From another computer: set `BIND=0.0.0.0` in `.env` and run `docker compose up -
 | `HALOGEN_TEMPERATURE`, `TOP_P`, `TOP_K` | 1.0, 0.95, 20 | the values of the model card; without sampling the model goes in circles in long talks |
 | `HALOGEN_THINK_PRESENCE_PENALTY` | 1.5 | fewer loops while it thinks |
 
+## With the NPU
+
+This recipe leaves the NPU off. To run small models on it beside this one, read [the machine](../../../hardware/host/) page
+first and let Halogen hold the bus clock: add `/sys:/host/sys` to `volumes`.
+
 ## Traps
 
 - **Short of memory, the machine freezes for minutes instead of failing.** Do not raise the pool, and stop other models first.

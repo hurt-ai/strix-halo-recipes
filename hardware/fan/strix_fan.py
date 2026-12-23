@@ -106,6 +106,7 @@ LOST_S = 20  # seconds without control before the program gives up and is starte
 KEEP_DAYS = 30
 HYST = 3.0
 BOARD = "AXB35-02"
+GPU_DEVICE = "0x1586"
 TESTED = {("1.10", "1.8"), ("3.11", "3.11")}  # BIOS and EC versions this program has driven
 
 
@@ -141,9 +142,11 @@ def may_control(mode, board, bios, ec):
 
 
 def find_gpu_metrics(sys_root=None):
-    """The GPU by what it offers, not by address: the address moves with the BIOS and the disks."""
-    found = sorted(((sys_root or SYS) / "bus/pci/devices").glob("*/gpu_metrics"))
-    return found[0] if found else None
+    """The GPU of Strix Halo by its device id: the address moves, and an external card has the same file."""
+    for found in sorted(((sys_root or SYS) / "bus/pci/devices").glob("*/gpu_metrics")):
+        if _read(found.parent / "device") == GPU_DEVICE:
+            return found
+    return None
 CONTROL_FILE = DATA / "control.json"
 
 
@@ -297,7 +300,7 @@ class Controller:
 def load_enabled():
     try:
         return bool(json.loads(CONTROL_FILE.read_text()).get("enabled", True))
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         return True
 
 

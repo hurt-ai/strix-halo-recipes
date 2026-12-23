@@ -257,6 +257,7 @@ def test_the_gpu_is_found_at_any_address(tmp_path):
     for addr in ("0000:00:01.0", "0000:c5:00.0"):
         (tmp_path / "bus/pci/devices" / addr).mkdir(parents=True)
     (tmp_path / "bus/pci/devices/0000:c5:00.0/gpu_metrics").write_bytes(b"x")
+    (tmp_path / "bus/pci/devices/0000:c5:00.0/device").write_text("0x1586\n")
     assert sf.find_gpu_metrics(tmp_path).parent.name == "0000:c5:00.0"
 
 
@@ -449,3 +450,22 @@ def test_an_untouched_bios_is_told_about_held_fans_but_not_written_to(machine):
     said, _ = p.communicate(timeout=10)
     assert fans(machine) == (0x80 | 20,) * 2
     assert "held at 20 %" in said
+
+
+def test_a_broken_control_file_does_not_leave_fans_held(machine):
+    (machine / "data/control.json").write_text("[]")
+    p = start(machine, FAN_CONTROL="1")
+    try:
+        assert wait_for(machine, (0x80 | 80,) * 2) == (0x80 | 80,) * 2
+    finally:
+        p.kill()
+        p.wait()
+
+
+def test_an_external_card_is_not_taken_for_the_gpu_of_strix_halo(tmp_path):
+    for addr, device in (("0000:03:00.0", "0x7550"), ("0000:c5:00.0", "0x1586")):
+        d = tmp_path / "bus/pci/devices" / addr
+        d.mkdir(parents=True)
+        (d / "device").write_text(device + "\n")
+        (d / "gpu_metrics").write_bytes(b"x")
+    assert sf.find_gpu_metrics(tmp_path).parent.name == "0000:c5:00.0"
