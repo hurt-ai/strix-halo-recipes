@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strix Halo fans</title>
+<style>
+:root { --bg:#fafaf7; --fg:#1d1d1b; --mute:#77756f; --line:#e2e0d8; --card:#fff; --soft:#f1f0ea;
+        --t:#d9480f; --g:#1971c2; --p:#2f9e44; --c:#9c36b5; --warn:#e8590c; --ok:#2b8a3e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#151514; --fg:#ecebe6; --mute:#9a988f; --line:#2c2b28; --card:#1d1c1a; --soft:#252421; }
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--fg);
+       font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width:960px; margin:0 auto; padding:20px 16px 40px; }
+h1 { font-size:20px; margin:0 0 2px } h2 { font-size:15px; margin:26px 0 8px }
+.mute { color:var(--mute) } .hot { color:var(--warn) } .ok { color:var(--ok) }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px }
+.boss { display:flex; gap:14px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:14px }
+.boss .big { font-size:17px }
+button { font:inherit; border:1px solid var(--line); background:var(--soft); color:var(--fg);
+         border-radius:8px; padding:6px 12px; cursor:pointer }
+.fans { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px }
+.fan .name { font-weight:600 } .fan .who { margin:6px 0 2px } .fan .rpm { font-size:26px; font-variant-numeric:tabular-nums }
+.tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; background:var(--soft) }
+.tag.prog { background:#d3f9d8; color:#1b5e20 } @media (prefers-color-scheme: dark) { .tag.prog { background:#1f3b24; color:#b2f2bb } }
+table { width:100%; border-collapse:collapse; table-layout:fixed }
+col.a { width:30% } col.b { width:28% } col.c { width:42% }
+td, th { padding:7px 10px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top;
+         font-variant-numeric:tabular-nums } th { font-weight:500; color:var(--mute); font-size:13px }
+td.v { font-size:18px }
+td { overflow-wrap:anywhere } tr:last-child td { border-bottom:none }
+.chart { margin-top:10px } svg { width:100%; height:170px; display:block }
+.legend span { margin-right:14px; font-size:13px } .legend i { display:inline-block; width:10px; height:3px; margin-right:5px; vertical-align:middle }
+.tabs button { padding:2px 10px } .tabs button.on { background:var(--fg); color:var(--bg) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Strix Halo: fans and heat</h1>
+  <div class="mute" id="ts">—</div>
+
+  <div class="card boss">
+    <div><div class="big" id="boss">—</div><div class="mute" id="why"></div></div>
+    <button id="toggle" style="display:none"></button>
+  </div>
+
+  <h2>Fans</h2>
+  <div class="fans" id="fans"></div>
+
+  <h2>Temperatures</h2>
+  <div class="card"><table><colgroup><col class="a"><col class="b"><col class="c"></colgroup><tbody id="temps"></tbody></table></div>
+
+  <h2>Power and clocks</h2>
+  <div class="card"><table><colgroup><col class="a"><col class="b"><col class="c"></colgroup><tbody id="power"></tbody></table></div>
+
+  <h2>The curve: how many percent at what temperature</h2>
+  <div class="card"><svg id="curve" style="height:200px"></svg>
+    <div class="mute" style="font-size:13px">The program takes the hotter of the two, Tctl and GPU. It goes down a step only
+      when the chip is <span id="hyst">3</span> °C cooler than the step. It never goes above the cap.</div></div>
+
+  <h2>History <span class="tabs"><button data-h="1">1 h</button> <button data-h="6" class="on">6 h</button> <button data-h="24">24 h</button></span></h2>
+  <div class="card chart"><div class="legend"><span><i style="background:var(--t)"></i>Tctl °C</span><span><i style="background:var(--g)"></i>GPU °C</span></div><svg id="ct"></svg></div>
+  <div class="card chart"><div class="legend"><span><i style="background:var(--t)"></i>CPU 1</span><span><i style="background:var(--g)"></i>CPU 2</span><span><i style="background:var(--p)"></i>system</span> rpm</div><svg id="cf"></svg></div>
+  <div class="card chart"><div class="legend"><span><i style="background:var(--p)"></i>chip (PPT), W</span><span><i style="background:var(--c)"></i>GPU, W</span></div><svg id="cp"></svg></div>
+  <div class="card chart"><div class="legend"><span><i style="background:var(--warn)"></i>CPU cores slowed down by heat, per sample</span></div><svg id="cth" style="height:80px"></svg></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fx = (v, d=0) => v == null || v === "" ? "—" : (+v).toFixed(d);
+let CURVE = [], CAP = 80;
+let fault = "", hours = 6, pageRev = null, last = null;
+
+function boss(s) {
+  const c = s.control, en = s.control_enabled;
+  const btn = $("toggle");
+  if (en === null || en === undefined) {
+    btn.style.display = "none";
+    const held = s.ec && s.ec.held;
+    return [held != null ? `The fans are <b>held at ${held} %</b>, and nobody drives them.`
+                         : "The <b>firmware</b> drives the fans. The program only watches.", s.watch_only || ""];
+  }
+  btn.style.display = ""; btn.textContent = en ? "Give the fans back to the firmware" : "Turn the curve on";
+  if (!en) return ["The <b>firmware</b> drives the fans: the curve is turned off here.", ""];
+  const held = ["fan1","fan2"].filter(f => c && c[f] && c[f].by === "program");
+  const head = held.length ? `The <b>program</b> drives the CPU fans: ${c[held[0]].duty} %.`
+                           : `The curve is on, but the <b>firmware</b> has the fans now.`;
+  const why = c && c.reason ? `<span class="hot">${c.reason}</span>` : "The firmware always drives the system fan.";
+  return [head, why];
+}
+
+function fanCard(id, title, ec, c) {
+  const f = ec ? ec[id] : null;
+  const ctl = c && c[id];
+  let who, tag = "";
+  if (id === "fan3") who = "firmware (the program never drives this one)";
+  else if (ctl && ctl.by === "program") { who = `program · holds ${ctl.duty} %`; tag = "prog"; }
+  else who = "firmware";
+  return `<div class="card fan"><div class="name">${title}</div>
+    <div class="who"><span class="tag ${tag}">${who}</span></div>
+    <div class="rpm">${f ? f.rpm : "—"}<span class="mute" style="font-size:13px"> rpm</span></div></div>`;
+}
+
+function render(s) {
+  $("ts").textContent = `${s.machine.board ?? "?"}, BIOS ${s.machine.bios ?? "?"}, EC ${s.machine.ec ?? "?"} · updated ` + new Date(s.ts).toLocaleTimeString();
+  const [h, w] = boss(s); $("boss").innerHTML = h; $("why").innerHTML = w; if (fault) { const e = document.createElement("div"); e.className = "hot"; e.textContent = fault; $("why").append(e); }
+  const ec = s.ec, c = s.control;
+  $("fans").innerHTML = ec ? fanCard("fan1","CPU 1", ec, c) + fanCard("fan2","CPU 2", ec, c) + fanCard("fan3","System", ec, c)
+                           : '<div class="mute">No access to the EC: the module ec_sys is not loaded, or the service must be started again.</div>';
+  const used = Math.max(s.tctl_c ?? -1, s.gpu_edge_c ?? -1);
+  const mark = v => v != null && v === used ? ' <span class="tag prog">the curve follows it</span>' : "";
+  $("temps").innerHTML = `<tr><th>Sensor</th><th>Now</th><th>What it is</th></tr>
+    <tr><td>Chip (Tctl)${mark(s.tctl_c)}</td><td class="v ${s.tctl_c >= 90 ? "hot":""}">${fx(s.tctl_c,1)} °C</td>
+      <td><code>k10temp</code>. The chip slows down by this one and turns the machine off at about 100 °C.</td></tr>
+    <tr><td>GPU (edge)${mark(s.gpu_edge_c)}</td><td class="v">${fx(s.gpu_edge_c)} °C</td>
+      <td><code>amdgpu</code>. The CPU and the GPU share a package, so it stays close to Tctl.</td></tr>
+    <tr><td>EC sensor</td><td class="v">${ec ? ec.ec_temp_c : "—"} °C</td>
+      <td>register <code>0x70</code>. The firmware drives the fans by it.</td></tr>`;
+  const g = s.gpu || {}, tn = s.throttle_now || {};
+  const yes = v => v == null ? "—" : (v > 0 ? '<span class="hot">yes</span>' : "no");
+  const pm = ec ? ({performance:"performance: 120 W, up to 140 W for a short time", balanced:"balanced: 85 W", quiet:"quiet: 54 W"}[ec.power_mode] || ec.power_mode) : "—";
+  $("power").innerHTML = `
+    <tr><td>Power mode</td><td class="v" style="font-size:15px">${pm}</td><td>EC register <code>0x31</code>; the button on the case switches it</td></tr>
+    <tr><td>Whole chip (PPT)</td><td class="v">${fx(s.ppt_w)} W</td><td>CPU, GPU and memory together</td></tr>
+    <tr><td>GPU / CPU cores</td><td class="v">${fx(g.gfx_w)} / ${fx(g.cpu_cores_w)} W</td><td>from <code>gpu_metrics</code></td></tr>
+    <tr><td>GPU clock · load</td><td class="v">${fx(g.gfxclk_mhz)} MHz · ${fx(g.gfx_busy_pct)} %</td><td>2900 MHz at most</td></tr>
+    <tr><td>CPU cores slowed down by heat</td><td class="v">${yes(tn.thm_core)}</td><td>the cores have reached their temperature limit</td></tr>
+    <tr><td>GPU slowed down by heat</td><td class="v">${yes(tn.thm_gfx)}</td><td>the same for the GPU</td></tr>`;
+  drawCurve(used > 0 ? used : null, c && c.fan1 && c.fan1.by === "program" ? c.fan1.duty : null);
+}
+
+function drawCurve(temp, duty) {
+  const svg = $("curve"), W = svg.clientWidth || 800, H = svg.clientHeight || 200, L = 34, B = 22;
+  const x = t => L + (Math.min(Math.max(t, 30), 100) - 30) / 70 * (W - L - 10), y = d => H - B - d / 100 * (H - B - 10);
+  const out = [];
+  [0,20,40,60,80,100].forEach(d => out.push(`<line x1="${L}" x2="${W}" y1="${y(d)}" y2="${y(d)}" stroke="currentColor" opacity=".1"/>`,
+    `<text x="2" y="${y(d)+4}" font-size="11" fill="currentColor" opacity=".6">${d}%</text>`));
+  [30, 40, ...CURVE.map(p => p[0]).filter(t => t > 44), 90, 100].forEach(t => out.push(`<text x="${x(t)-8}" y="${H-4}" font-size="11" fill="currentColor" opacity=".6">${t}°</text>`));
+  out.push(`<line x1="${L}" x2="${W}" y1="${y(CAP)}" y2="${y(CAP)}" stroke="var(--warn)" stroke-dasharray="4 4" opacity=".6"/>`,
+           `<text x="${W-75}" y="${y(CAP)-4}" font-size="11" fill="var(--warn)">cap ${CAP}%</text>`);
+  const pts = []; let prev = null;
+  CURVE.forEach(([t, d]) => { if (prev !== null) pts.push(`${x(t)},${y(prev)}`); pts.push(`${x(t)},${y(d)}`); prev = d; });
+  pts.push(`${x(100)},${y(prev)}`);
+  out.push(`<polyline fill="none" stroke="var(--ok)" stroke-width="2.5" points="${pts.join(" ")}"/>`);
+  if (temp != null) {
+    const d = duty ?? 0;
+    out.push(`<line x1="${x(temp)}" x2="${x(temp)}" y1="${y(0)}" y2="${y(100)}" stroke="var(--t)" opacity=".5"/>`,
+             `<circle cx="${x(temp)}" cy="${y(d)}" r="6" fill="var(--t)"/>`,
+             `<text x="${x(temp)+8}" y="${y(d)-8}" font-size="12" fill="var(--t)">now ${temp.toFixed(1)}° → ${duty == null ? "firmware" : duty + "%"}</text>`);
+  }
+  svg.innerHTML = out.join("");
+}
+
+async function latest() {
+  const s = await (await fetch("api/latest")).json();
+  if (pageRev === null) pageRev = s.page_rev; else if (s.page_rev !== pageRev) { location.reload(); return; }
+  if (!s.ts) return;
+  last = s; CURVE = s.curve; CAP = s.cap; $("hyst").textContent = s.hysteresis; render(s);
+}
+
+function draw(svg, rows, series, fixedMin) {
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 170, pad = 34;
+  if (rows.length < 2) { svg.innerHTML = '<text x="10" y="20" fill="currentColor" opacity=".6">not enough data yet</text>'; return; }
+  const t0 = Date.parse(rows[0].ts), t1 = Date.parse(rows[rows.length-1].ts);
+  const vals = []; series.forEach(([k]) => rows.forEach(r => { if (r[k] !== "" && r[k] != null) vals.push(+r[k]); }));
+  if (!vals.length) { svg.innerHTML = ""; return; }
+  let lo = fixedMin ?? Math.min(...vals), hi = Math.max(...vals); if (hi === lo) hi = lo + 1;
+  const x = ts => pad + (Date.parse(ts) - t0) / Math.max(1, t1 - t0) * (W - pad - 6);
+  const y = v => H - 16 - (v - lo) / (hi - lo) * (H - 26);
+  const out = [];
+  for (let i = 0; i <= 2; i++) { const v = lo + (hi - lo) * i / 2;
+    out.push(`<line x1="${pad}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".1"/>`,
+             `<text x="0" y="${y(v)+4}" font-size="11" fill="currentColor" opacity=".6">${v.toFixed(0)}</text>`); }
+  series.forEach(([k, color]) => {
+    const pts = rows.filter(r => r[k] !== "" && r[k] != null).map(r => `${x(r.ts).toFixed(1)},${y(+r[k]).toFixed(1)}`);
+    out.push(`<polyline fill="none" stroke="${color}" stroke-width="1.5" points="${pts.join(" ")}"/>`);
+  });
+  const hm = t => new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  out.push(`<text x="${pad}" y="${H-2}" font-size="11" fill="currentColor" opacity=".6">${hm(t0)}</text>`,
+           `<text x="${W-40}" y="${H-2}" font-size="11" fill="currentColor" opacity=".6">${hm(t1)}</text>`);
+  svg.innerHTML = out.join("");
+}
+
+async function history() {
+  const all = await (await fetch("api/history")).json();
+  const since = Date.now() - hours * 3600e3;
+  let rows = all.filter(r => Date.parse(r.ts) >= since);
+  const step = Math.ceil(rows.length / 600); if (step > 1) rows = rows.filter((_, i) => i % step === 0);
+  draw($("ct"), rows, [["tctl_c","var(--t)"],["gpu_edge_c","var(--g)"]]);
+  draw($("cf"), rows, [["fan1_rpm","var(--t)"],["fan2_rpm","var(--g)"],["fan3_rpm","var(--p)"]], 0);
+  draw($("cp"), rows, [["ppt_w","var(--p)"],["gfx_w","var(--c)"]], 0);
+  draw($("cth"), rows, [["thm_core_delta","var(--warn)"]], 0);
+}
+
+$("toggle").onclick = async () => {
+  if (!last) return;
+  const r = await fetch("api/control", {method:"POST", headers:{"Content-Type":"application/json"},
+                              body: JSON.stringify({enabled: !last.control_enabled})});
+  fault = r.ok ? "" : `Not saved: ${r.statusText}`;
+  latest();
+};
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); hours = +b.dataset.h; history();
+});
+latest(); history();
+setInterval(latest, 2000); setInterval(history, 30000);
+</script>
+</body>
+</html>

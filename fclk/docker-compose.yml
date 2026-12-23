@@ -1,0 +1,16 @@
+# The NPU works beside the GPU: with the fabric clock on auto the GPU model can crash under load.
+# Halogen holds the clock only while its own engine runs on the GPU; this service holds it whatever runs there.
+services:
+  fclk-hold:
+    image: python:3.12-slim   # only its shell is used
+    container_name: fclk-hold
+    restart: unless-stopped
+    network_mode: none
+    command: ["sh", "/app/hold_fclk.sh"]
+    healthcheck:
+      test: ["CMD", "sh", "/app/hold_fclk.sh", "check"]
+      interval: 60s
+      start_period: 15s
+    volumes:
+      - ./hold_fclk.sh:/app/hold_fclk.sh:ro
+      - /sys:/host/sys

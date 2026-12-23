@@ -1,5 +1,5 @@
 FROM python:3.12-slim
 RUN pip install --no-cache-dir aiohttp==3.13.*
-COPY tool_ref_proxy.py /app/tool_ref_proxy.py
+COPY server.py search.py tools.py turns.py calls.py model.py events.py /app/
 WORKDIR /app
-ENTRYPOINT ["python", "-u", "tool_ref_proxy.py"]
+ENTRYPOINT ["python", "-u", "server.py"]
