@@ -60,7 +60,7 @@ the driver, the permissions or the memory:
 docker compose run --rm gufo gufo diagnose
 ```
 
-**4. Check.**
+**4. Check.** Our machines run these settings on our own build of gufo; the image pinned here has not been started by us yet.
 
 ```bash
 python3 check.py http://localhost:8733 some-long-text.md

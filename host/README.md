@@ -11,15 +11,30 @@ install ROCm on it.
 
 | Setting | Value | Why |
 |---|---|---|
-| Secure Boot | off | the fan service needs access that it blocks |
+| Secure Boot | off | the [fan service](../fan/) needs access that it blocks |
 | Power mode | Performance | full power for the GPU |
 | Restore on AC power loss | on | the machine comes back by itself |
 
 Leave the GPU memory (UMA frame buffer) as it is: the script sets it to the minimum from Linux, and the GPU takes what it
 needs from the common memory.
 
-**Do not flash the BIOS if the machine works.** Boards of the Bosgame M5 come in two branches, 1.xx and 3.xx, and an image
-of the other branch can kill the machine. Yours is in `cat /sys/class/dmi/id/bios_version`.
+### Two branches of BIOS
+
+The Bosgame M5 comes with a BIOS of one of two branches, on boards with the same name. We run both, and everything in this
+repository works on both:
+
+| Branch | Ours | GPU and NPU at once | GPU memory (UMA) in the BIOS menu |
+|---|---|---|---|
+| 1.xx | 1.10, flashed over 1.07 | works for us with the bus clock held, see below | 1.10 has no 512 MB choice: `setup.sh` sets it from Linux |
+| 3.xx | 3.11, as it came | can hang the machine: keep the NPU off | `setup.sh` sets it from Linux |
+
+Yours is in `cat /sys/class/dmi/id/bios_version`.
+
+**Never flash an image of the other branch:** it can kill the machine, and the maker's flashing script does not check.
+**Do not flash at all if the machine works.** Within 1.xx the reason to go to 1.10 is the NPU beside the GPU. Within 3.xx we stay on 3.11:
+owners report that the first build of 3.12 slows the memory down.
+
+After any flash the BIOS settings are back to their defaults: set the table above again and run `setup.sh`.
 
 ## 2. Ubuntu
 
@@ -51,8 +66,11 @@ sudo reboot
 | `memlock` | unlimited | the model keeps its weights in memory |
 | groups `video`, `render` | your user | access to the GPU |
 
-Need the NPU? Run `sudo NPU=1 ./setup.sh`: it sets `iommu=pt` instead. The GPU and the NPU under heavy load together can
-hang the machine until you cut the power.
+Need the NPU? Run `sudo NPU=1 ./setup.sh`: it sets `iommu=pt` instead. The GPU and the NPU under
+heavy load together can hang the machine until you cut the power. On BIOS 1.10 we run small NPU models beside the GPU with
+Halogen, which holds the bus clock (FCLK) at 2000 MHz when it gets `/sys:/host/sys` as a volume. Without holding the clock,
+owners' reports differ: one machine on 1.10 ran for an hour, another, on 3.12, hung within two
+minutes.
 
 `gpu-firmware.sh` puts the GPU firmware of linux-firmware 20261019 into `/lib/firmware/updates`, next to the Ubuntu package.
 

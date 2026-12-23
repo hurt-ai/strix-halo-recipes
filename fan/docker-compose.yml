@@ -1,0 +1,24 @@
+# Fans of a Strix Halo on the AXB35-02 board. Run enable-ec.sh first.
+# Up: docker compose up -d     Down: docker compose down (the firmware takes the fans back)
+services:
+  strix-fan:
+    image: python:3.12-slim
+    container_name: strix-fan
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
+    command: ["python", "-u", "/app/strix_fan.py"]
+    ports:
+      - "${BIND:-127.0.0.1}:8795:8795"
+    environment:
+      SYS: /host/sys
+      EC_IO: /host/ec_io
+      DATA: /data
+      FAN_CONTROL: "${FAN_CONTROL:-0}"
+      FAN_CURVE: "${FAN_CURVE:-}"
+    volumes:
+      - ./strix_fan.py:/app/strix_fan.py:ro
+      - ./page.html:/app/page.html:ro
+      - ./data:/data
+      - /sys:/host/sys:ro
+      - /sys/kernel/debug/ec/ec0/io:/host/ec_io

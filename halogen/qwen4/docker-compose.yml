@@ -1,0 +1,46 @@
+# Qwen4-35B-A3B (4-bit, vision, draft heads) on Halogen 0.23.11, AMD Strix Halo.
+#
+# Up:   docker compose up -d        (keep this file in its own folder: own project, own network)
+# Down: docker compose down
+# Live: curl -s localhost:8731/health
+#
+# GPU memory: ~79 GiB, taken at the start: weights and a pool for two conversations of a million tokens each.
+services:
+  halogen:
+    # 0.23.11, pinned by digest.
+    image: ghcr.io/peonist-ai/halogen-flash-server@sha256:51ed7f47a4fa630d5f6ac5b196d3ea1a3c19a198ea8616fa06e2ef21535de3ba
+    container_name: halogen-qwen4
+    restart: unless-stopped
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - "${VIDEO_GID:?set VIDEO_GID in .env (getent group video)}"
+      - "${RENDER_GID:?set RENDER_GID in .env (getent group render)}"
+    ipc: host
+    ulimits:
+      memlock: -1
+    ports:
+      - "${BIND:-127.0.0.1}:8731:8731"
+    environment:
+      HALOGEN_CHECKPOINT: /models/qwen4-35b-a3b-ht4.hgn
+      HALOGEN_VISION_TOWER: "1"
+      HALOGEN_CTX: "1048576"
+      HALOGEN_KV_SLOTS: "2"
+      HALOGEN_KV_POOL_POSITIONS: "2150000"
+      HALOGEN_MAX_TOK: "32768"
+      HALOGEN_WEIGHTS_LOCK: "1"
+      HALOGEN_NGRAM_PREWARM: "1"
+      HALOGEN_CACHE_ENTRIES: "35"
+      HALOGEN_CACHE_DIR: /cache
+      HALOGEN_CACHE_DISK_GIB: "${CACHE_GIB:-150}"
+      HALOGEN_CACHE_PRUNE_OLD: "1"
+      HALOGEN_TEMPERATURE: "1.0"
+      HALOGEN_TOP_P: "0.95"
+      HALOGEN_TOP_K: "20"
+      HALOGEN_THINK_PRESENCE_PENALTY: "1.5"
+      # Claude Code's WebSearch through a SearXNG of your own:
+      # HALOGEN_WEB_SEARCH_URL: http://<machine>:8888
+    volumes:
+      - ${MODELS_DIR:-./models}:/models
+      - ./cache:/cache
